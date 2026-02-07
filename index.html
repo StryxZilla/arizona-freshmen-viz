@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Arizona's Elite Freshman Class | 2025-26 College Basketball Analysis</title>
     <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3-annotation/2.5.1/d3-annotation.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -17,6 +18,7 @@
             --chart-accent: #ee3322;
             --chart-secondary: #2166ac;
             --chart-highlight: #ffd700;
+            --grid-color: #e0e0e0;
         }
 
         * {
@@ -120,12 +122,21 @@
             opacity: 0.9;
         }
 
+        /* Chart section with 538-style gradient background */
         .chart-section {
-            background: var(--card-bg);
+            background: linear-gradient(180deg, #fafafa 0%, var(--card-bg) 100%);
             padding: 30px;
             border-radius: 8px;
             margin-bottom: 30px;
             box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+
+        .chart-section.visible {
+            opacity: 1;
+            transform: translateY(0);
         }
 
         .chart-section h3 {
@@ -144,6 +155,7 @@
         .chart-container {
             width: 100%;
             overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
         }
 
         svg {
@@ -152,10 +164,16 @@
 
         .bar-arizona {
             fill: var(--arizona-red);
+            transition: filter 0.2s ease, transform 0.2s ease;
+        }
+
+        .bar-arizona:hover {
+            filter: drop-shadow(0 0 8px rgba(204, 0, 51, 0.5));
         }
 
         .bar-other {
-            fill: #cccccc;
+            fill: #a0a0a0;
+            transition: transform 0.2s ease;
         }
 
         .bar-highlight {
@@ -168,12 +186,18 @@
         }
 
         .axis line, .axis path {
-            stroke: #ddd;
+            stroke: var(--grid-color);
         }
 
+        /* Improved grid lines - solid and lighter */
         .grid line {
-            stroke: #eee;
-            stroke-dasharray: 2,2;
+            stroke: var(--grid-color);
+            stroke-dasharray: none;
+            stroke-width: 1;
+        }
+
+        .grid path {
+            stroke: none;
         }
 
         .tooltip {
@@ -203,10 +227,33 @@
             padding: 20px;
             box-shadow: 0 2px 8px rgba(0,0,0,0.1);
             border-left: 4px solid var(--arizona-red);
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.5s ease-out, transform 0.5s ease-out, box-shadow 0.3s ease;
+        }
+
+        .player-card.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .player-card:hover {
+            box-shadow: 0 4px 16px rgba(0,0,0,0.15);
         }
 
         .player-card.freshman {
             border-left-color: var(--chart-highlight);
+        }
+
+        /* Star player cards (Burries/Peat) get enhanced styling */
+        .player-card.star {
+            border-left: 6px solid var(--arizona-red);
+            box-shadow: 0 4px 16px rgba(204, 0, 51, 0.2);
+            background: linear-gradient(135deg, #fff 0%, #fff5f7 100%);
+        }
+
+        .player-card.star:hover {
+            box-shadow: 0 8px 24px rgba(204, 0, 51, 0.3);
         }
 
         .player-card h4 {
@@ -253,6 +300,7 @@
             margin-left: 8px;
         }
 
+        /* Sortable table styles */
         .comparison-table {
             width: 100%;
             border-collapse: collapse;
@@ -265,6 +313,36 @@
             padding: 12px;
             text-align: left;
             font-weight: 500;
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+            transition: background 0.2s ease;
+        }
+
+        .comparison-table th:hover {
+            background: #333;
+        }
+
+        .comparison-table th::after {
+            content: '';
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: 5px solid transparent;
+            opacity: 0.3;
+        }
+
+        .comparison-table th.sort-asc::after {
+            border-bottom-color: white;
+            border-top: none;
+            opacity: 1;
+        }
+
+        .comparison-table th.sort-desc::after {
+            border-top-color: white;
+            border-bottom: none;
+            opacity: 1;
         }
 
         .comparison-table td {
@@ -272,12 +350,20 @@
             border-bottom: 1px solid #eee;
         }
 
-        .comparison-table tr:hover {
-            background: #f9f9f9;
+        .comparison-table tr {
+            transition: background 0.2s ease;
+        }
+
+        .comparison-table tbody tr:hover {
+            background: #f5f5f5;
         }
 
         .comparison-table .highlight {
             background: rgba(204, 0, 51, 0.1);
+        }
+
+        .comparison-table .highlight:hover {
+            background: rgba(204, 0, 51, 0.15);
         }
 
         .prog-bar-container {
@@ -332,12 +418,53 @@
             color: var(--arizona-red);
         }
 
+        /* Mobile improvements */
         @media (max-width: 768px) {
             .header h1 {
                 font-size: 1.8rem;
             }
             .stat-callout {
                 flex-direction: column;
+            }
+            .player-grid {
+                grid-template-columns: 1fr;
+            }
+            .chart-section {
+                padding: 20px 15px;
+            }
+            .comparison-table {
+                font-size: 0.85rem;
+            }
+            .comparison-table th, .comparison-table td {
+                padding: 8px 6px;
+            }
+            /* Horizontal scroll hint for charts on mobile */
+            .chart-container::after {
+                content: '← scroll →';
+                display: block;
+                text-align: center;
+                font-size: 0.75rem;
+                color: #999;
+                padding-top: 8px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .header {
+                padding: 25px 15px;
+            }
+            .header h1 {
+                font-size: 1.4rem;
+                letter-spacing: 1px;
+            }
+            .container {
+                padding: 20px 10px;
+            }
+            .intro-section, .chart-section {
+                padding: 15px;
+            }
+            .stat-callout-item .number {
+                font-size: 1.8rem;
             }
         }
 
@@ -359,11 +486,12 @@
             stroke: #333;
             stroke-width: 0.5;
             cursor: pointer;
-            transition: opacity 0.2s;
+            transition: opacity 0.2s, transform 0.2s;
         }
 
         .shot-zone:hover {
             opacity: 1;
+            transform: scale(1.02);
         }
 
         .zone-label {
@@ -403,6 +531,84 @@
             margin: 20px 0;
             font-style: italic;
         }
+
+        /* Value labels on bars */
+        .bar-label {
+            font-size: 11px;
+            font-weight: 600;
+            fill: var(--text-primary);
+        }
+
+        /* Reference lines */
+        .reference-line {
+            stroke: #666;
+            stroke-width: 1.5;
+            stroke-dasharray: 6, 4;
+        }
+
+        .reference-label {
+            font-size: 10px;
+            fill: #666;
+            font-weight: 500;
+        }
+
+        .quadrant-label {
+            font-size: 9px;
+            fill: #888;
+            font-weight: 500;
+            text-transform: uppercase;
+        }
+
+        /* Efficiency dot hover effect */
+        .efficiency-dot {
+            transition: r 0.2s ease, filter 0.2s ease;
+        }
+
+        .efficiency-dot:hover {
+            filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.3));
+        }
+
+        .efficiency-dot.arizona:hover {
+            filter: drop-shadow(0 0 10px rgba(204, 0, 51, 0.6));
+        }
+
+        /* Stacked bar chart */
+        .stacked-bar {
+            transition: opacity 0.2s ease;
+        }
+
+        .stacked-bar:hover {
+            opacity: 0.85;
+        }
+
+        /* d3-annotation styles */
+        .annotation-note-bg {
+            fill: white;
+            fill-opacity: 0.9;
+        }
+
+        .annotation-note-title {
+            font-weight: 700;
+        }
+
+        .annotation path {
+            stroke: var(--arizona-red);
+            fill: none;
+        }
+
+        .annotation-note-label {
+            fill: var(--text-secondary);
+        }
+
+        /* Touch-friendly: larger tap targets on mobile */
+        @media (pointer: coarse) {
+            .comparison-table td, .comparison-table th {
+                padding: 14px 10px;
+            }
+            .shot-zone {
+                stroke-width: 1;
+            }
+        }
     </style>
 </head>
 <body>
@@ -441,13 +647,13 @@
             </div>
         </section>
 
-        <section class="chart-section">
+        <section class="chart-section" data-chart="ppg">
             <h3>Top 10 Freshmen: Points Per Game</h3>
             <p class="chart-description">Where Arizona's freshmen rank among the nation's best first-year players. Burries checks in at #8 nationally among freshman scoring leaders.</p>
             <div class="chart-container" id="ppg-chart"></div>
         </section>
 
-        <section class="chart-section">
+        <section class="chart-section" data-chart="efficiency">
             <h3>Freshman Efficiency Matrix</h3>
             <p class="chart-description">Plotting true shooting percentage against usage rate reveals the elite dual-threat freshmen. Arizona's duo operates efficiently despite high volume.</p>
             <div class="chart-container" id="efficiency-chart"></div>
@@ -459,8 +665,8 @@
 
         <div class="section-divider"><span>Arizona's Freshman Core</span></div>
 
-        <div class="player-grid">
-            <div class="player-card freshman">
+        <div class="player-grid" id="player-grid">
+            <div class="player-card freshman star">
                 <h4>Brayden Burries <span class="ranking-badge">RSCI #9</span></h4>
                 <div class="position">Guard | 6'4" | FR</div>
                 <div class="stats">
@@ -482,7 +688,7 @@
                 </div>
             </div>
 
-            <div class="player-card freshman">
+            <div class="player-card freshman star">
                 <h4>Koa Peat <span class="ranking-badge">RSCI #8</span></h4>
                 <div class="position">Forward | 6'8" | FR</div>
                 <div class="stats">
@@ -551,133 +757,40 @@
 
         <div class="section-divider"><span>Comparing Freshman Classes</span></div>
 
-        <section class="chart-section">
-            <h3>Top Freshman Classes: Combined Production</h3>
+        <section class="chart-section" data-chart="team-stacked">
+            <h3>Top Freshman Classes: Stacked Contributions</h3>
+            <p class="chart-description">Each segment represents a freshman's PPG contribution. Arizona's depth is unmatched—four freshmen contributing meaningfully.</p>
+            <div class="chart-container" id="team-stacked-chart"></div>
+        </section>
+
+        <section class="chart-section" data-chart="team-comparison">
+            <h3>Team Freshman Classes: Combined Production</h3>
             <p class="chart-description">Total points per game from freshman contributors. Arizona's depth of quality freshmen separates them.</p>
             <div class="chart-container" id="team-comparison-chart"></div>
         </section>
 
-        <section class="chart-section">
+        <section class="chart-section" data-chart="table">
             <h3>The National Freshman Leaderboard</h3>
-            <p class="chart-description">How the top freshmen stack up across key statistical categories.</p>
-            <table class="comparison-table">
+            <p class="chart-description">How the top freshmen stack up across key statistical categories. Click column headers to sort.</p>
+            <table class="comparison-table" id="leaderboard-table">
                 <thead>
                     <tr>
-                        <th>Rank</th>
-                        <th>Player</th>
-                        <th>School</th>
-                        <th>PPG</th>
-                        <th>RPG</th>
-                        <th>APG</th>
-                        <th>FG%</th>
+                        <th data-sort="rank">Rank</th>
+                        <th data-sort="name">Player</th>
+                        <th data-sort="school">School</th>
+                        <th data-sort="ppg">PPG</th>
+                        <th data-sort="rpg">RPG</th>
+                        <th data-sort="apg">APG</th>
+                        <th data-sort="fg">FG%</th>
                     </tr>
                 </thead>
-                <tbody>
-                    <tr>
-                        <td>1</td>
-                        <td><strong>Cameron Boozer</strong></td>
-                        <td>Duke</td>
-                        <td>23.3</td>
-                        <td>9.9</td>
-                        <td>4.0</td>
-                        <td>52.1%</td>
-                    </tr>
-                    <tr>
-                        <td>2</td>
-                        <td><strong>Darryn Peterson</strong></td>
-                        <td>Kansas</td>
-                        <td>22.1*</td>
-                        <td>4.2</td>
-                        <td>3.8</td>
-                        <td>48.6%</td>
-                    </tr>
-                    <tr>
-                        <td>3</td>
-                        <td><strong>AJ Dybantsa</strong></td>
-                        <td>BYU</td>
-                        <td>20.5</td>
-                        <td>5.8</td>
-                        <td>3.1</td>
-                        <td>42.8%</td>
-                    </tr>
-                    <tr>
-                        <td>4</td>
-                        <td><strong>Caleb Wilson</strong></td>
-                        <td>UNC</td>
-                        <td>19.2</td>
-                        <td>8.6</td>
-                        <td>2.4</td>
-                        <td>55.3%</td>
-                    </tr>
-                    <tr>
-                        <td>5</td>
-                        <td><strong>Keaton Wagler</strong></td>
-                        <td>Illinois</td>
-                        <td>17.8</td>
-                        <td>3.1</td>
-                        <td>2.9</td>
-                        <td>44.2%</td>
-                    </tr>
-                    <tr>
-                        <td>6</td>
-                        <td><strong>Kingston Flemings</strong></td>
-                        <td>Houston</td>
-                        <td>16.9</td>
-                        <td>2.8</td>
-                        <td>4.5</td>
-                        <td>43.7%</td>
-                    </tr>
-                    <tr>
-                        <td>7</td>
-                        <td><strong>Darius Acuff Jr.</strong></td>
-                        <td>Arkansas</td>
-                        <td>16.4</td>
-                        <td>3.2</td>
-                        <td>6.2</td>
-                        <td>45.1%</td>
-                    </tr>
-                    <tr class="highlight">
-                        <td>8</td>
-                        <td><strong>Brayden Burries</strong></td>
-                        <td>Arizona</td>
-                        <td>15.3</td>
-                        <td>4.5</td>
-                        <td>2.9</td>
-                        <td>50.2%</td>
-                    </tr>
-                    <tr>
-                        <td>9</td>
-                        <td><strong>Nate Ament</strong></td>
-                        <td>Tennessee</td>
-                        <td>15.1</td>
-                        <td>5.4</td>
-                        <td>2.1</td>
-                        <td>46.3%</td>
-                    </tr>
-                    <tr>
-                        <td>10</td>
-                        <td><strong>Braylon Mullins</strong></td>
-                        <td>UConn</td>
-                        <td>11.8</td>
-                        <td>2.1</td>
-                        <td>1.8</td>
-                        <td>41.2%</td>
-                    </tr>
-                    <tr class="highlight">
-                        <td>—</td>
-                        <td><strong>Koa Peat</strong></td>
-                        <td>Arizona</td>
-                        <td>14.8</td>
-                        <td>5.6</td>
-                        <td>2.6</td>
-                        <td>57.0%</td>
-                    </tr>
+                <tbody id="leaderboard-body">
                 </tbody>
             </table>
             <p style="font-size: 0.8rem; color: #999; margin-top: 10px;">* Peterson's per-game averages; has missed 10 games. Koa Peat would rank ~11th if included in official rankings.</p>
         </section>
 
-        <section class="chart-section">
+        <section class="chart-section" data-chart="shot">
             <h3>Shooting Efficiency by Zone</h3>
             <p class="chart-description">A Kirk Goldsberry-inspired look at where Arizona's freshmen do their damage. Warmer colors = higher efficiency.</p>
             <div class="chart-container" id="shot-chart"></div>
@@ -759,89 +872,237 @@
             { school: "Illinois", ppg: 19.2, count: 2, primary: "Wagler", arizona: false }
         ];
 
+        // Stacked data for Arizona depth visualization
+        const stackedTeamData = [
+            { school: "Arizona", freshmen: [
+                { name: "Burries", ppg: 15.3 },
+                { name: "Peat", ppg: 14.8 },
+                { name: "Kharchenkov", ppg: 9.5 },
+                { name: "Aristode", ppg: 4.8 }
+            ], arizona: true },
+            { school: "Duke", freshmen: [
+                { name: "Boozer", ppg: 23.3 },
+                { name: "Other", ppg: 7.9 }
+            ], arizona: false },
+            { school: "UNC", freshmen: [
+                { name: "Wilson", ppg: 19.2 },
+                { name: "Other", ppg: 7.6 }
+            ], arizona: false },
+            { school: "Kansas", freshmen: [
+                { name: "Peterson", ppg: 22.1 },
+                { name: "Other", ppg: 2.4 }
+            ], arizona: false },
+            { school: "BYU", freshmen: [
+                { name: "Dybantsa", ppg: 20.5 },
+                { name: "Other", ppg: 2.6 }
+            ], arizona: false },
+            { school: "Arkansas", freshmen: [
+                { name: "Acuff", ppg: 16.4 },
+                { name: "Other", ppg: 4.9 }
+            ], arizona: false },
+            { school: "Houston", freshmen: [
+                { name: "Flemings", ppg: 16.9 },
+                { name: "Other", ppg: 2.9 }
+            ], arizona: false },
+            { school: "Illinois", freshmen: [
+                { name: "Wagler", ppg: 17.8 },
+                { name: "Other", ppg: 1.4 }
+            ], arizona: false }
+        ];
+
+        // Leaderboard data for sortable table
+        const leaderboardData = [
+            { rank: 1, name: "Cameron Boozer", school: "Duke", ppg: 23.3, rpg: 9.9, apg: 4.0, fg: 52.1, arizona: false },
+            { rank: 2, name: "Darryn Peterson", school: "Kansas", ppg: 22.1, rpg: 4.2, apg: 3.8, fg: 48.6, arizona: false },
+            { rank: 3, name: "AJ Dybantsa", school: "BYU", ppg: 20.5, rpg: 5.8, apg: 3.1, fg: 42.8, arizona: false },
+            { rank: 4, name: "Caleb Wilson", school: "UNC", ppg: 19.2, rpg: 8.6, apg: 2.4, fg: 55.3, arizona: false },
+            { rank: 5, name: "Keaton Wagler", school: "Illinois", ppg: 17.8, rpg: 3.1, apg: 2.9, fg: 44.2, arizona: false },
+            { rank: 6, name: "Kingston Flemings", school: "Houston", ppg: 16.9, rpg: 2.8, apg: 4.5, fg: 43.7, arizona: false },
+            { rank: 7, name: "Darius Acuff Jr.", school: "Arkansas", ppg: 16.4, rpg: 3.2, apg: 6.2, fg: 45.1, arizona: false },
+            { rank: 8, name: "Brayden Burries", school: "Arizona", ppg: 15.3, rpg: 4.5, apg: 2.9, fg: 50.2, arizona: true },
+            { rank: 9, name: "Nate Ament", school: "Tennessee", ppg: 15.1, rpg: 5.4, apg: 2.1, fg: 46.3, arizona: false },
+            { rank: 10, name: "Braylon Mullins", school: "UConn", ppg: 11.8, rpg: 2.1, apg: 1.8, fg: 41.2, arizona: false },
+            { rank: 11, name: "Koa Peat", school: "Arizona", ppg: 14.8, rpg: 5.6, apg: 2.6, fg: 57.0, arizona: true }
+        ];
+
         const tooltip = d3.select("#tooltip");
 
-        // PPG Bar Chart
+        // Chart initialization tracking
+        const chartInitialized = {};
+
+        // Intersection Observer for scroll-triggered animations
+        const observerOptions = {
+            root: null,
+            rootMargin: '0px',
+            threshold: 0.15
+        };
+
+        const chartObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                    const chartType = entry.target.dataset.chart;
+                    if (chartType && !chartInitialized[chartType]) {
+                        chartInitialized[chartType] = true;
+                        initializeChart(chartType);
+                    }
+                }
+            });
+        }, observerOptions);
+
+        // Observe all chart sections
+        document.querySelectorAll('.chart-section').forEach(section => {
+            chartObserver.observe(section);
+        });
+
+        // Player card animations
+        const cardObserver = new IntersectionObserver((entries) => {
+            entries.forEach((entry, index) => {
+                if (entry.isIntersecting) {
+                    setTimeout(() => {
+                        entry.target.classList.add('visible');
+                    }, index * 100); // Staggered delay
+                }
+            });
+        }, { threshold: 0.1 });
+
+        document.querySelectorAll('.player-card').forEach((card, index) => {
+            card.style.transitionDelay = `${index * 0.1}s`;
+            cardObserver.observe(card);
+        });
+
+        function initializeChart(chartType) {
+            switch(chartType) {
+                case 'ppg':
+                    createPPGChart();
+                    break;
+                case 'efficiency':
+                    createEfficiencyChart();
+                    break;
+                case 'team-stacked':
+                    createStackedTeamChart();
+                    break;
+                case 'team-comparison':
+                    createTeamChart();
+                    break;
+                case 'table':
+                    createSortableTable();
+                    break;
+                case 'shot':
+                    createShotChart();
+                    break;
+            }
+        }
+
+        // HORIZONTAL PPG Bar Chart with animations
         function createPPGChart() {
             const container = d3.select("#ppg-chart");
-            const width = Math.min(800, container.node().getBoundingClientRect().width);
-            const height = 400;
-            const margin = { top: 20, right: 30, bottom: 100, left: 50 };
+            const containerWidth = container.node().getBoundingClientRect().width;
+            const width = Math.min(800, containerWidth);
+            const height = 450;
+            const margin = { top: 20, right: 80, bottom: 30, left: 120 };
 
             const svg = container.append("svg")
                 .attr("width", width)
                 .attr("height", height);
 
-            const x = d3.scaleBand()
-                .domain(freshmenData.map(d => d.name))
-                .range([margin.left, width - margin.right])
+            // Sort data by PPG descending
+            const sortedData = [...freshmenData].sort((a, b) => b.ppg - a.ppg);
+
+            const y = d3.scaleBand()
+                .domain(sortedData.map(d => d.name))
+                .range([margin.top, height - margin.bottom])
                 .padding(0.3);
 
-            const y = d3.scaleLinear()
+            const x = d3.scaleLinear()
                 .domain([0, 25])
-                .range([height - margin.bottom, margin.top]);
+                .range([margin.left, width - margin.right]);
 
             // Grid lines
             svg.append("g")
                 .attr("class", "grid")
-                .attr("transform", `translate(${margin.left},0)`)
-                .call(d3.axisLeft(y)
-                    .tickSize(-(width - margin.left - margin.right))
+                .attr("transform", `translate(0,${margin.top})`)
+                .call(d3.axisBottom(x)
+                    .tickSize(height - margin.top - margin.bottom)
                     .tickFormat("")
                     .ticks(5));
 
-            // Bars
+            // Bars with entrance animation
             svg.selectAll(".bar")
-                .data(freshmenData)
+                .data(sortedData)
                 .join("rect")
                 .attr("class", d => d.arizona ? "bar-arizona" : "bar-other")
-                .attr("x", d => x(d.name))
-                .attr("y", d => y(d.ppg))
-                .attr("width", x.bandwidth())
-                .attr("height", d => y(0) - y(d.ppg))
+                .attr("y", d => y(d.name))
+                .attr("x", margin.left)
+                .attr("height", y.bandwidth())
+                .attr("width", 0) // Start at 0 for animation
                 .attr("rx", 3)
                 .on("mouseover", function(event, d) {
+                    d3.select(this).style("transform-origin", "left center").style("transform", "scaleX(1.02)");
                     tooltip.style("opacity", 1)
                         .html(`<strong>${d.name}</strong><br>${d.school}<br>${d.ppg} PPG | ${d.fg}% FG`)
                         .style("left", (event.pageX + 10) + "px")
                         .style("top", (event.pageY - 28) + "px");
                 })
-                .on("mouseout", () => tooltip.style("opacity", 0));
+                .on("mouseout", function() {
+                    d3.select(this).style("transform", "scaleX(1)");
+                    tooltip.style("opacity", 0);
+                })
+                .transition()
+                .duration(800)
+                .ease(d3.easeQuadOut)
+                .delay((d, i) => i * 60)
+                .attr("width", d => x(d.ppg) - margin.left);
+
+            // Value labels at end of bars
+            svg.selectAll(".bar-label")
+                .data(sortedData)
+                .join("text")
+                .attr("class", "bar-label")
+                .attr("y", d => y(d.name) + y.bandwidth() / 2)
+                .attr("x", margin.left)
+                .attr("dy", "0.35em")
+                .attr("opacity", 0)
+                .text(d => d.ppg.toFixed(1))
+                .transition()
+                .duration(800)
+                .ease(d3.easeQuadOut)
+                .delay((d, i) => i * 60 + 400)
+                .attr("x", d => x(d.ppg) + 8)
+                .attr("opacity", 1);
+
+            // Y Axis (player names)
+            svg.append("g")
+                .attr("class", "axis")
+                .attr("transform", `translate(${margin.left},0)`)
+                .call(d3.axisLeft(y))
+                .selectAll("text")
+                .style("font-weight", d => sortedData.find(p => p.name === d)?.arizona ? "700" : "400")
+                .style("fill", d => sortedData.find(p => p.name === d)?.arizona ? "#CC0033" : "#666");
 
             // X Axis
             svg.append("g")
                 .attr("class", "axis")
                 .attr("transform", `translate(0,${height - margin.bottom})`)
-                .call(d3.axisBottom(x))
-                .selectAll("text")
-                .attr("transform", "rotate(-45)")
-                .style("text-anchor", "end")
-                .attr("dx", "-.8em")
-                .attr("dy", ".15em");
+                .call(d3.axisBottom(x).ticks(5));
 
-            // Y Axis
-            svg.append("g")
-                .attr("class", "axis")
-                .attr("transform", `translate(${margin.left},0)`)
-                .call(d3.axisLeft(y).ticks(5));
-
-            // Y Label
+            // X Label
             svg.append("text")
-                .attr("transform", "rotate(-90)")
-                .attr("y", 15)
-                .attr("x", -(height / 2))
+                .attr("x", width / 2)
+                .attr("y", height - 5)
                 .attr("text-anchor", "middle")
                 .style("font-size", "12px")
                 .style("fill", "#666")
                 .text("Points Per Game");
         }
 
-        // Efficiency Scatter Plot
+        // Efficiency Scatter Plot with reference lines and annotations
         function createEfficiencyChart() {
             const container = d3.select("#efficiency-chart");
-            const width = Math.min(700, container.node().getBoundingClientRect().width);
-            const height = 450;
-            const margin = { top: 30, right: 30, bottom: 50, left: 60 };
+            const containerWidth = container.node().getBoundingClientRect().width;
+            const width = Math.min(750, containerWidth);
+            const height = 500;
+            const margin = { top: 40, right: 40, bottom: 60, left: 70 };
 
             const svg = container.append("svg")
                 .attr("width", width)
@@ -859,6 +1120,10 @@
                 .domain([10, 25])
                 .range([8, 25]);
 
+            // Reference line values
+            const avgTS = 58;
+            const avgUsage = 24;
+
             // Grid
             svg.append("g")
                 .attr("class", "grid")
@@ -870,28 +1135,98 @@
                 .attr("transform", `translate(${margin.left},0)`)
                 .call(d3.axisLeft(y).tickSize(-(width - margin.left - margin.right)).tickFormat(""));
 
-            // Circles
+            // Reference line: Average TS% (horizontal)
+            svg.append("line")
+                .attr("class", "reference-line")
+                .attr("x1", margin.left)
+                .attr("x2", width - margin.right)
+                .attr("y1", y(avgTS))
+                .attr("y2", y(avgTS));
+
+            svg.append("text")
+                .attr("class", "reference-label")
+                .attr("x", width - margin.right + 5)
+                .attr("y", y(avgTS))
+                .attr("dy", "0.35em")
+                .text("Avg TS% (58%)");
+
+            // Reference line: Average Usage (vertical)
+            svg.append("line")
+                .attr("class", "reference-line")
+                .attr("x1", x(avgUsage))
+                .attr("x2", x(avgUsage))
+                .attr("y1", margin.top)
+                .attr("y2", height - margin.bottom);
+
+            svg.append("text")
+                .attr("class", "reference-label")
+                .attr("x", x(avgUsage))
+                .attr("y", margin.top - 8)
+                .attr("text-anchor", "middle")
+                .text("Avg Usage (24%)");
+
+            // Quadrant labels
+            svg.append("text")
+                .attr("class", "quadrant-label")
+                .attr("x", margin.left + 15)
+                .attr("y", margin.top + 15)
+                .text("Efficient Role Players");
+
+            svg.append("text")
+                .attr("class", "quadrant-label")
+                .attr("x", width - margin.right - 15)
+                .attr("y", margin.top + 15)
+                .attr("text-anchor", "end")
+                .text("Elite Stars");
+
+            svg.append("text")
+                .attr("class", "quadrant-label")
+                .attr("x", margin.left + 15)
+                .attr("y", height - margin.bottom - 15)
+                .text("Low Volume Struggles");
+
+            svg.append("text")
+                .attr("class", "quadrant-label")
+                .attr("x", width - margin.right - 15)
+                .attr("y", height - margin.bottom - 15)
+                .attr("text-anchor", "end")
+                .text("High Volume, Low Efficiency");
+
+            // Circles with fade-in animation
             svg.selectAll("circle")
                 .data(freshmenData)
                 .join("circle")
+                .attr("class", d => `efficiency-dot ${d.arizona ? 'arizona' : ''}`)
                 .attr("cx", d => x(d.usage))
                 .attr("cy", d => y(d.ts))
-                .attr("r", d => size(d.ppg))
+                .attr("r", 0) // Start at 0 for animation
                 .attr("fill", d => d.arizona ? "#CC0033" : "#2166ac")
-                .attr("opacity", 0.75)
+                .attr("opacity", 0)
                 .attr("stroke", "#fff")
                 .attr("stroke-width", 2)
                 .on("mouseover", function(event, d) {
-                    d3.select(this).attr("opacity", 1);
+                    d3.select(this)
+                        .attr("opacity", 1)
+                        .transition().duration(150)
+                        .attr("r", size(d.ppg) * 1.2);
                     tooltip.style("opacity", 1)
                         .html(`<strong>${d.name}</strong><br>${d.school}<br>${d.ppg} PPG | ${d.ts}% TS | ${d.usage}% USG`)
                         .style("left", (event.pageX + 10) + "px")
                         .style("top", (event.pageY - 28) + "px");
                 })
-                .on("mouseout", function() {
-                    d3.select(this).attr("opacity", 0.75);
+                .on("mouseout", function(event, d) {
+                    d3.select(this)
+                        .attr("opacity", 0.8)
+                        .transition().duration(150)
+                        .attr("r", size(d.ppg));
                     tooltip.style("opacity", 0);
-                });
+                })
+                .transition()
+                .duration(800)
+                .ease(d3.easeQuadOut)
+                .delay((d, i) => i * 80)
+                .attr("r", d => size(d.ppg))
+                .attr("opacity", 0.8);
 
             // Labels for Arizona players
             svg.selectAll(".player-label")
@@ -902,7 +1237,63 @@
                 .text(d => d.name.split(" ")[1])
                 .style("font-size", "11px")
                 .style("font-weight", "600")
-                .style("fill", "#CC0033");
+                .style("fill", "#CC0033")
+                .attr("opacity", 0)
+                .transition()
+                .delay(800)
+                .duration(400)
+                .attr("opacity", 1);
+
+            // d3-annotation callouts
+            const annotations = [
+                {
+                    note: {
+                        label: "30 pts vs Florida (season opener)",
+                        title: "Koa Peat",
+                        wrap: 120
+                    },
+                    data: { usage: 21.2, ts: 63.5 },
+                    dy: -50,
+                    dx: -60
+                },
+                {
+                    note: {
+                        label: "29 pts vs BYU",
+                        title: "Burries",
+                        wrap: 100
+                    },
+                    data: { usage: 22.8, ts: 58.7 },
+                    dy: 45,
+                    dx: 50
+                },
+                {
+                    note: {
+                        label: "#1 pick projection",
+                        title: "Boozer",
+                        wrap: 100
+                    },
+                    data: { usage: 28.5, ts: 61.2 },
+                    dy: -40,
+                    dx: 30
+                }
+            ];
+
+            const makeAnnotations = d3.annotation()
+                .type(d3.annotationCallout)
+                .accessors({
+                    x: d => x(d.usage),
+                    y: d => y(d.ts)
+                })
+                .annotations(annotations);
+
+            svg.append("g")
+                .attr("class", "annotation-group")
+                .attr("opacity", 0)
+                .call(makeAnnotations)
+                .transition()
+                .delay(1200)
+                .duration(600)
+                .attr("opacity", 1);
 
             // Axes
             svg.append("g")
@@ -918,7 +1309,7 @@
             // Axis labels
             svg.append("text")
                 .attr("x", width / 2)
-                .attr("y", height - 10)
+                .attr("y", height - 15)
                 .attr("text-anchor", "middle")
                 .style("font-size", "12px")
                 .style("fill", "#666")
@@ -926,7 +1317,7 @@
 
             svg.append("text")
                 .attr("transform", "rotate(-90)")
-                .attr("y", 15)
+                .attr("y", 20)
                 .attr("x", -(height / 2))
                 .attr("text-anchor", "middle")
                 .style("font-size", "12px")
@@ -934,19 +1325,20 @@
                 .text("True Shooting (%)");
         }
 
-        // Team Comparison Chart
-        function createTeamChart() {
-            const container = d3.select("#team-comparison-chart");
-            const width = Math.min(700, container.node().getBoundingClientRect().width);
-            const height = 350;
-            const margin = { top: 20, right: 30, bottom: 80, left: 50 };
+        // Stacked Team Chart - visualizes freshman depth
+        function createStackedTeamChart() {
+            const container = d3.select("#team-stacked-chart");
+            const containerWidth = container.node().getBoundingClientRect().width;
+            const width = Math.min(800, containerWidth);
+            const height = 400;
+            const margin = { top: 30, right: 120, bottom: 80, left: 60 };
 
             const svg = container.append("svg")
                 .attr("width", width)
                 .attr("height", height);
 
             const x = d3.scaleBand()
-                .domain(teamFreshmenData.map(d => d.school))
+                .domain(stackedTeamData.map(d => d.school))
                 .range([margin.left, width - margin.right])
                 .padding(0.3);
 
@@ -954,29 +1346,87 @@
                 .domain([0, 50])
                 .range([height - margin.bottom, margin.top]);
 
+            // Color scale for stacked segments
+            const colorPrimary = d3.scaleOrdinal()
+                .domain(["Burries", "Peat", "Kharchenkov", "Aristode", "Boozer", "Wilson", "Peterson", "Dybantsa", "Acuff", "Flemings", "Wagler", "Other"])
+                .range(["#CC0033", "#ff4466", "#ff7799", "#ffaacc", "#2166ac", "#2166ac", "#2166ac", "#2166ac", "#2166ac", "#2166ac", "#2166ac", "#bbbbbb"]);
+
             // Grid
             svg.append("g")
                 .attr("class", "grid")
                 .attr("transform", `translate(${margin.left},0)`)
                 .call(d3.axisLeft(y).tickSize(-(width - margin.left - margin.right)).tickFormat("").ticks(5));
 
-            // Bars
-            svg.selectAll(".bar")
-                .data(teamFreshmenData)
-                .join("rect")
-                .attr("class", d => d.arizona ? "bar-arizona" : "bar-other")
-                .attr("x", d => x(d.school))
-                .attr("y", d => y(d.ppg))
-                .attr("width", x.bandwidth())
-                .attr("height", d => y(0) - y(d.ppg))
-                .attr("rx", 3)
-                .on("mouseover", function(event, d) {
-                    tooltip.style("opacity", 1)
-                        .html(`<strong>${d.school}</strong><br>${d.ppg} total freshman PPG<br>${d.count} freshmen in rotation<br>Led by: ${d.primary}`)
-                        .style("left", (event.pageX + 10) + "px")
-                        .style("top", (event.pageY - 28) + "px");
-                })
-                .on("mouseout", () => tooltip.style("opacity", 0));
+            // Create stacked bars
+            stackedTeamData.forEach((team, teamIndex) => {
+                let cumulative = 0;
+                team.freshmen.forEach((freshman, freshmanIndex) => {
+                    const barHeight = y(0) - y(freshman.ppg);
+                    svg.append("rect")
+                        .attr("class", "stacked-bar")
+                        .attr("x", x(team.school))
+                        .attr("y", y(0))
+                        .attr("width", x.bandwidth())
+                        .attr("height", 0)
+                        .attr("fill", team.arizona ? colorPrimary(freshman.name) : (freshmanIndex === 0 ? "#2166ac" : "#bbbbbb"))
+                        .attr("stroke", "#fff")
+                        .attr("stroke-width", 1)
+                        .attr("rx", freshmanIndex === team.freshmen.length - 1 ? 3 : 0)
+                        .on("mouseover", function(event) {
+                            d3.select(this).attr("opacity", 0.8);
+                            tooltip.style("opacity", 1)
+                                .html(`<strong>${team.school}</strong><br>${freshman.name}: ${freshman.ppg} PPG`)
+                                .style("left", (event.pageX + 10) + "px")
+                                .style("top", (event.pageY - 28) + "px");
+                        })
+                        .on("mouseout", function() {
+                            d3.select(this).attr("opacity", 1);
+                            tooltip.style("opacity", 0);
+                        })
+                        .transition()
+                        .duration(800)
+                        .ease(d3.easeQuadOut)
+                        .delay(teamIndex * 80 + freshmanIndex * 40)
+                        .attr("y", y(cumulative + freshman.ppg))
+                        .attr("height", barHeight);
+
+                    // Add labels for Arizona freshmen
+                    if (team.arizona && freshman.ppg > 6) {
+                        svg.append("text")
+                            .attr("class", "bar-label")
+                            .attr("x", x(team.school) + x.bandwidth() / 2)
+                            .attr("y", y(cumulative + freshman.ppg / 2))
+                            .attr("text-anchor", "middle")
+                            .attr("dy", "0.35em")
+                            .style("fill", "#fff")
+                            .style("font-size", "10px")
+                            .style("font-weight", "600")
+                            .attr("opacity", 0)
+                            .text(freshman.name)
+                            .transition()
+                            .delay(teamIndex * 80 + freshmanIndex * 40 + 500)
+                            .duration(300)
+                            .attr("opacity", 1);
+                    }
+
+                    cumulative += freshman.ppg;
+                });
+
+                // Total label on top
+                svg.append("text")
+                    .attr("class", "bar-label")
+                    .attr("x", x(team.school) + x.bandwidth() / 2)
+                    .attr("y", y(0))
+                    .attr("text-anchor", "middle")
+                    .attr("opacity", 0)
+                    .text(team.freshmen.reduce((sum, f) => sum + f.ppg, 0).toFixed(1))
+                    .transition()
+                    .duration(800)
+                    .ease(d3.easeQuadOut)
+                    .delay(teamIndex * 80 + 600)
+                    .attr("y", y(team.freshmen.reduce((sum, f) => sum + f.ppg, 0)) - 8)
+                    .attr("opacity", 1);
+            });
 
             // X Axis
             svg.append("g")
@@ -987,7 +1437,9 @@
                 .attr("transform", "rotate(-45)")
                 .style("text-anchor", "end")
                 .attr("dx", "-.8em")
-                .attr("dy", ".15em");
+                .attr("dy", ".15em")
+                .style("font-weight", d => d === "Arizona" ? "700" : "400")
+                .style("fill", d => d === "Arizona" ? "#CC0033" : "#666");
 
             // Y Axis
             svg.append("g")
@@ -1003,12 +1455,199 @@
                 .style("font-size", "12px")
                 .style("fill", "#666")
                 .text("Total Freshman PPG");
+
+            // Legend
+            const legendData = [
+                { label: "Star Freshman", color: "#2166ac" },
+                { label: "Other Freshmen", color: "#bbbbbb" },
+                { label: "Arizona Stars", color: "#CC0033" },
+                { label: "Arizona Depth", color: "#ff7799" }
+            ];
+
+            const legend = svg.append("g")
+                .attr("transform", `translate(${width - margin.right + 10}, ${margin.top})`);
+
+            legendData.forEach((item, i) => {
+                const g = legend.append("g")
+                    .attr("transform", `translate(0, ${i * 22})`);
+                g.append("rect")
+                    .attr("width", 14)
+                    .attr("height", 14)
+                    .attr("fill", item.color)
+                    .attr("rx", 2);
+                g.append("text")
+                    .attr("x", 20)
+                    .attr("y", 11)
+                    .style("font-size", "10px")
+                    .style("fill", "#666")
+                    .text(item.label);
+            });
+        }
+
+        // Team Comparison Chart (horizontal bars)
+        function createTeamChart() {
+            const container = d3.select("#team-comparison-chart");
+            const containerWidth = container.node().getBoundingClientRect().width;
+            const width = Math.min(700, containerWidth);
+            const height = 350;
+            const margin = { top: 20, right: 80, bottom: 30, left: 100 };
+
+            const svg = container.append("svg")
+                .attr("width", width)
+                .attr("height", height);
+
+            const y = d3.scaleBand()
+                .domain(teamFreshmenData.map(d => d.school))
+                .range([margin.top, height - margin.bottom])
+                .padding(0.3);
+
+            const x = d3.scaleLinear()
+                .domain([0, 50])
+                .range([margin.left, width - margin.right]);
+
+            // Grid
+            svg.append("g")
+                .attr("class", "grid")
+                .attr("transform", `translate(0,${margin.top})`)
+                .call(d3.axisBottom(x)
+                    .tickSize(height - margin.top - margin.bottom)
+                    .tickFormat("")
+                    .ticks(5));
+
+            // Bars with animation
+            svg.selectAll(".bar")
+                .data(teamFreshmenData)
+                .join("rect")
+                .attr("class", d => d.arizona ? "bar-arizona" : "bar-other")
+                .attr("y", d => y(d.school))
+                .attr("x", margin.left)
+                .attr("height", y.bandwidth())
+                .attr("width", 0)
+                .attr("rx", 3)
+                .on("mouseover", function(event, d) {
+                    d3.select(this).style("transform-origin", "left center").style("transform", "scaleX(1.02)");
+                    tooltip.style("opacity", 1)
+                        .html(`<strong>${d.school}</strong><br>${d.ppg} total freshman PPG<br>${d.count} freshmen in rotation<br>Led by: ${d.primary}`)
+                        .style("left", (event.pageX + 10) + "px")
+                        .style("top", (event.pageY - 28) + "px");
+                })
+                .on("mouseout", function() {
+                    d3.select(this).style("transform", "scaleX(1)");
+                    tooltip.style("opacity", 0);
+                })
+                .transition()
+                .duration(800)
+                .ease(d3.easeQuadOut)
+                .delay((d, i) => i * 70)
+                .attr("width", d => x(d.ppg) - margin.left);
+
+            // Value labels
+            svg.selectAll(".bar-label")
+                .data(teamFreshmenData)
+                .join("text")
+                .attr("class", "bar-label")
+                .attr("y", d => y(d.school) + y.bandwidth() / 2)
+                .attr("x", margin.left)
+                .attr("dy", "0.35em")
+                .attr("opacity", 0)
+                .text(d => d.ppg.toFixed(1))
+                .transition()
+                .duration(800)
+                .ease(d3.easeQuadOut)
+                .delay((d, i) => i * 70 + 400)
+                .attr("x", d => x(d.ppg) + 8)
+                .attr("opacity", 1);
+
+            // Y Axis
+            svg.append("g")
+                .attr("class", "axis")
+                .attr("transform", `translate(${margin.left},0)`)
+                .call(d3.axisLeft(y))
+                .selectAll("text")
+                .style("font-weight", d => d === "Arizona" ? "700" : "400")
+                .style("fill", d => d === "Arizona" ? "#CC0033" : "#666");
+
+            // X Axis
+            svg.append("g")
+                .attr("class", "axis")
+                .attr("transform", `translate(0,${height - margin.bottom})`)
+                .call(d3.axisBottom(x).ticks(5));
+
+            svg.append("text")
+                .attr("x", width / 2)
+                .attr("y", height - 5)
+                .attr("text-anchor", "middle")
+                .style("font-size", "12px")
+                .style("fill", "#666")
+                .text("Total Freshman PPG");
+        }
+
+        // Sortable Table
+        function createSortableTable() {
+            const tbody = document.getElementById('leaderboard-body');
+            let currentSort = { column: 'rank', direction: 'asc' };
+            let data = [...leaderboardData];
+
+            function renderTable() {
+                tbody.innerHTML = data.map(player => `
+                    <tr class="${player.arizona ? 'highlight' : ''}">
+                        <td>${player.rank === 11 ? '—' : player.rank}</td>
+                        <td><strong>${player.name}</strong></td>
+                        <td>${player.school}</td>
+                        <td>${player.ppg}</td>
+                        <td>${player.rpg}</td>
+                        <td>${player.apg}</td>
+                        <td>${player.fg}%</td>
+                    </tr>
+                `).join('');
+            }
+
+            function sortTable(column) {
+                const headers = document.querySelectorAll('.comparison-table th');
+                headers.forEach(h => h.classList.remove('sort-asc', 'sort-desc'));
+
+                if (currentSort.column === column) {
+                    currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+                } else {
+                    currentSort.column = column;
+                    currentSort.direction = column === 'name' || column === 'school' ? 'asc' : 'desc';
+                }
+
+                const header = document.querySelector(`[data-sort="${column}"]`);
+                header.classList.add(currentSort.direction === 'asc' ? 'sort-asc' : 'sort-desc');
+
+                data.sort((a, b) => {
+                    let aVal = a[column];
+                    let bVal = b[column];
+
+                    if (typeof aVal === 'string') {
+                        aVal = aVal.toLowerCase();
+                        bVal = bVal.toLowerCase();
+                    }
+
+                    if (currentSort.direction === 'asc') {
+                        return aVal > bVal ? 1 : -1;
+                    } else {
+                        return aVal < bVal ? 1 : -1;
+                    }
+                });
+
+                renderTable();
+            }
+
+            // Add click handlers to headers
+            document.querySelectorAll('.comparison-table th').forEach(th => {
+                th.addEventListener('click', () => sortTable(th.dataset.sort));
+            });
+
+            renderTable();
         }
 
         // Shot Chart (Goldsberry style)
         function createShotChart() {
             const container = d3.select("#shot-chart");
-            const width = Math.min(500, container.node().getBoundingClientRect().width);
+            const containerWidth = container.node().getBoundingClientRect().width;
+            const width = Math.min(500, containerWidth);
             const height = 470;
             const margin = { top: 10, right: 10, bottom: 10, left: 10 };
 
@@ -1018,7 +1657,7 @@
 
             const courtWidth = width - margin.left - margin.right;
             const courtHeight = height - margin.top - margin.bottom;
-            const scale = courtWidth / 50; // 50 feet court width
+            const scale = courtWidth / 50;
 
             const g = svg.append("g")
                 .attr("transform", `translate(${margin.left},${margin.top})`);
@@ -1083,7 +1722,7 @@
                 .domain([30, 40, 50, 60])
                 .range(["#2166ac", "#91cf60", "#fee08b", "#fc8d59", "#d73027"]);
 
-            zones.forEach(zone => {
+            zones.forEach((zone, i) => {
                 g.append("rect")
                     .attr("class", "shot-zone")
                     .attr("x", zone.x * scale)
@@ -1092,27 +1731,40 @@
                     .attr("height", zone.h * scale)
                     .attr("rx", 4)
                     .attr("fill", colorScale(zone.pct))
+                    .attr("opacity", 0)
                     .on("mouseover", function(event) {
                         tooltip.style("opacity", 1)
                             .html(`<strong>${zone.id.replace(/-/g, " ").toUpperCase()}</strong><br>${zone.pct}% FG`)
                             .style("left", (event.pageX + 10) + "px")
                             .style("top", (event.pageY - 28) + "px");
                     })
-                    .on("mouseout", () => tooltip.style("opacity", 0));
+                    .on("mouseout", () => tooltip.style("opacity", 0))
+                    .transition()
+                    .duration(600)
+                    .delay(i * 50)
+                    .attr("opacity", 0.8);
 
                 g.append("text")
                     .attr("class", "zone-label")
                     .attr("x", (zone.x + zone.w / 2) * scale)
                     .attr("y", zone.y + zone.h * scale / 2 + 4)
-                    .text(zone.label);
+                    .attr("opacity", 0)
+                    .text(zone.label)
+                    .transition()
+                    .duration(600)
+                    .delay(i * 50 + 300)
+                    .attr("opacity", 1);
             });
         }
 
-        // Initialize all charts
-        createPPGChart();
-        createEfficiencyChart();
-        createTeamChart();
-        createShotChart();
+        // Handle window resize
+        let resizeTimer;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                // Could add responsive chart rebuilding here if needed
+            }, 250);
+        });
     </script>
 </body>
 </html>
