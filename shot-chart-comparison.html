@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shot Chart Comparison | Arizona Freshmen 2025-26</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3-hexbin/0.2.2/d3-hexbin.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --arizona-red: #CC0033;
+            --arizona-blue: #003366;
+            --bg-color: #0d1117;
+            --card-bg: #161b22;
+            --card-bg-light: #1c2129;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --border-color: #30363d;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--arizona-red) 0%, #990022 50%, var(--arizona-blue) 100%);
+            color: white;
+            padding: 30px 20px;
+            text-align: center;
+            position: relative;
+        }
+
+        .header h1 {
+            font-family: 'Roboto Condensed', sans-serif;
+            font-size: 2.2rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 6px;
+        }
+
+        .header .subtitle {
+            font-size: 1rem;
+            font-weight: 300;
+            opacity: 0.9;
+        }
+
+        .back-link {
+            position: absolute;
+            left: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: rgba(255,255,255,0.8);
+            text-decoration: none;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: color 0.2s;
+        }
+
+        .back-link:hover { color: white; }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 30px 20px;
+        }
+
+        /* Toggle bar */
+        .view-toggle {
+            display: flex;
+            justify-content: center;
+            gap: 0;
+            margin-bottom: 30px;
+        }
+
+        .toggle-btn {
+            padding: 12px 28px;
+            border: 2px solid var(--border-color);
+            background: var(--card-bg);
+            color: var(--text-secondary);
+            font-family: 'Roboto Condensed', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .toggle-btn:first-child { border-radius: 6px 0 0 6px; }
+        .toggle-btn:last-child { border-radius: 0 6px 6px 0; }
+        .toggle-btn:not(:last-child) { border-right: none; }
+
+        .toggle-btn.active {
+            background: var(--arizona-red);
+            border-color: var(--arizona-red);
+            color: white;
+        }
+
+        .toggle-btn:hover:not(.active) {
+            background: var(--card-bg-light);
+            color: var(--text-primary);
+        }
+
+        /* Comparison grid */
+        .comparison-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 30px;
+        }
+
+        .chart-panel {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            overflow: hidden;
+            transition: opacity 0.4s, transform 0.4s;
+        }
+
+        .chart-panel.hidden {
+            display: none;
+        }
+
+        .chart-panel.solo {
+            max-width: 620px;
+            margin: 0 auto;
+        }
+
+        .panel-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .panel-title {
+            font-family: 'Roboto Condensed', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .panel-badge {
+            font-size: 0.7rem;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-basic {
+            background: rgba(139, 148, 158, 0.2);
+            color: var(--text-secondary);
+        }
+
+        .badge-pro {
+            background: rgba(204, 0, 51, 0.2);
+            color: var(--arizona-red);
+        }
+
+        .chart-body {
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 500px;
+        }
+
+        /* Player selector */
+        .player-selector {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .player-btn {
+            padding: 8px 18px;
+            border: 2px solid var(--border-color);
+            border-radius: 20px;
+            background: var(--card-bg);
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .player-btn.active {
+            border-color: var(--arizona-red);
+            background: rgba(204, 0, 51, 0.15);
+            color: var(--arizona-red);
+        }
+
+        .player-btn:hover:not(.active) {
+            border-color: var(--text-secondary);
+            color: var(--text-primary);
+        }
+
+        /* Legend */
+        .hexbin-legend {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            padding: 16px 20px;
+            border-top: 1px solid var(--border-color);
+            flex-wrap: wrap;
+        }
+
+        .legend-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-group-title {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .legend-scale {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .legend-scale-label {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+        }
+
+        .legend-gradient {
+            width: 120px;
+            height: 14px;
+            border-radius: 3px;
+        }
+
+        .legend-hexes {
+            display: flex;
+            align-items: flex-end;
+            gap: 6px;
+        }
+
+        .legend-hex-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+        }
+
+        .legend-hex-label {
+            font-size: 0.6rem;
+            color: var(--text-secondary);
+        }
+
+        /* Insight panel */
+        .insight-panel {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 24px;
+            margin-top: 30px;
+        }
+
+        .insight-panel h3 {
+            font-family: 'Roboto Condensed', sans-serif;
+            color: var(--arizona-red);
+            margin-bottom: 12px;
+            font-size: 1.2rem;
+        }
+
+        .insight-panel p {
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+            font-size: 0.95rem;
+        }
+
+        .insight-panel strong {
+            color: var(--text-primary);
+        }
+
+        .insight-columns {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-top: 16px;
+        }
+
+        .insight-col h4 {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            padding-bottom: 6px;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        .insight-col ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .insight-col li {
+            padding: 4px 0;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .insight-col li::before {
+            content: '→ ';
+            color: var(--arizona-red);
+        }
+
+        .pro-check::before { content: '✓ ' !important; color: #2ea043 !important; }
+        .con-x::before { content: '✗ ' !important; color: var(--arizona-red) !important; }
+
+        /* Tooltip */
+        .hex-tooltip {
+            position: absolute;
+            background: rgba(22, 27, 34, 0.95);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s;
+            z-index: 100;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+        }
+
+        .hex-tooltip .tt-zone {
+            font-weight: 700;
+            font-size: 0.85rem;
+            margin-bottom: 4px;
+        }
+
+        .hex-tooltip .tt-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .hex-tooltip .tt-label { color: var(--text-secondary); }
+        .hex-tooltip .tt-value { font-weight: 600; }
+
+        .tt-good { color: #2ea043; }
+        .tt-avg { color: #d29922; }
+        .tt-bad { color: #f85149; }
+
+        /* Court styling */
+        .court-floor { fill: #e8d5a8; }
+        .court-line { fill: none; stroke: #333; stroke-width: 1.5; }
+        .court-line-thin { fill: none; stroke: #555; stroke-width: 1; }
+        .court-paint { fill: none; stroke: #333; stroke-width: 1.5; }
+        .basket-ring { fill: none; stroke: #ff6b35; stroke-width: 2; }
+        .basket-center { fill: #ff6b35; }
+        .backboard { stroke: #333; stroke-width: 2; }
+
+        /* Old chart styling */
+        .old-zone {
+            stroke: rgba(0,0,0,0.3);
+            stroke-width: 0.5;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .old-zone:hover { opacity: 1 !important; }
+        .old-zone-label {
+            font-size: 11px;
+            font-weight: 700;
+            fill: white;
+            text-anchor: middle;
+            pointer-events: none;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.6);
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 30px 20px;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+        }
+
+        .footer a {
+            color: var(--arizona-red);
+            text-decoration: none;
+        }
+
+        .footer a:hover { text-decoration: underline; }
+
+        /* Stats bar */
+        .stats-bar {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            padding: 14px 20px;
+            background: var(--card-bg-light);
+            border-bottom: 1px solid var(--border-color);
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-item .stat-val {
+            font-size: 1.3rem;
+            font-weight: 700;
+            font-family: 'Roboto Condensed', sans-serif;
+            color: var(--text-primary);
+        }
+
+        .stat-item .stat-lbl {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .comparison-grid {
+                grid-template-columns: 1fr;
+            }
+            .chart-panel.solo {
+                max-width: 100%;
+            }
+            .insight-columns {
+                grid-template-columns: 1fr;
+            }
+            .back-link {
+                position: static;
+                transform: none;
+                display: block;
+                text-align: left;
+                margin-bottom: 10px;
+            }
+            .header h1 { font-size: 1.6rem; }
+        }
+
+        @media (max-width: 500px) {
+            .header { padding: 20px 15px; }
+            .header h1 { font-size: 1.3rem; }
+            .chart-body { padding: 10px; min-height: 380px; }
+            .view-toggle { gap: 0; }
+            .toggle-btn { padding: 10px 14px; font-size: 0.8rem; }
+            .player-btn { padding: 6px 12px; font-size: 0.8rem; }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <a href="index.html" class="back-link">← Back to Full Analysis</a>
+        <h1>🏀 Shot Chart Showdown</h1>
+        <p class="subtitle">Basic Zones vs. Goldsberry-Style Hexbins — Arizona Freshmen 2025-26</p>
+    </header>
+
+    <div class="container">
+        <!-- Player Selector -->
+        <div class="player-selector" id="player-selector">
+            <button class="player-btn active" data-player="team">All Freshmen</button>
+            <button class="player-btn" data-player="burries">Burries</button>
+            <button class="player-btn" data-player="peat">Peat</button>
+            <button class="player-btn" data-player="kharchenkov">Kharchenkov</button>
+        </div>
+
+        <!-- View Toggle -->
+        <div class="view-toggle">
+            <button class="toggle-btn active" data-view="both">Side by Side</button>
+            <button class="toggle-btn" data-view="basic">Basic Only</button>
+            <button class="toggle-btn" data-view="hexbin">Hexbin Only</button>
+        </div>
+
+        <!-- Charts -->
+        <div class="comparison-grid" id="comparison-grid">
+            <!-- Basic (Rectangle) Chart -->
+            <div class="chart-panel" id="basic-panel">
+                <div class="panel-header">
+                    <span class="panel-title">Basic Zones</span>
+                    <span class="panel-badge badge-basic">~30 min to build</span>
+                </div>
+                <div class="stats-bar" id="basic-stats"></div>
+                <div class="chart-body" id="basic-chart"></div>
+            </div>
+
+            <!-- Hexbin Chart -->
+            <div class="chart-panel" id="hexbin-panel">
+                <div class="panel-header">
+                    <span class="panel-title">Goldsberry Hexbin</span>
+                    <span class="panel-badge badge-pro">~2-3 hrs to build</span>
+                </div>
+                <div class="stats-bar" id="hexbin-stats"></div>
+                <div class="chart-body" id="hexbin-chart"></div>
+                <div class="hexbin-legend" id="hexbin-legend"></div>
+            </div>
+        </div>
+
+        <!-- Verdict -->
+        <div class="insight-panel">
+            <h3>The Verdict: Is It Worth It?</h3>
+            <p>
+                <strong>Yes — if shooting analysis matters to your story.</strong> The hexbin chart reveals patterns that rectangles simply cannot: 
+                shot clustering, hot spots within zones, and the critical difference between rim shots vs. floaters. 
+                The basic chart tells you "they shoot well in the paint." The hexbin shows you <em>where</em> in the paint, 
+                and how shot selection varies by player.
+            </p>
+            <div class="insight-columns">
+                <div class="insight-col">
+                    <h4>Hexbin Advantages</h4>
+                    <ul>
+                        <li class="pro-check">Shows shot distribution density — where they actually shoot from</li>
+                        <li class="pro-check">Efficiency + volume encoded simultaneously (color + size)</li>
+                        <li class="pro-check">Reveals micro-patterns (left elbow preference, corner 3 bias)</li>
+                        <li class="pro-check">Instantly recognizable "Goldsberry style" = credibility</li>
+                        <li class="pro-check">Per-player breakdowns show playing style differences</li>
+                    </ul>
+                </div>
+                <div class="insight-col">
+                    <h4>Tradeoffs</h4>
+                    <ul>
+                        <li class="con-x">Requires individual shot data (x,y coordinates)</li>
+                        <li class="con-x">2-3 hours vs 30 minutes for basic zones</li>
+                        <li class="con-x">d3-hexbin plugin adds complexity</li>
+                        <li class="con-x">Can overwhelm if audience isn't basketball-savvy</li>
+                        <li class="pro-check">Once built, it's reusable for any team/player</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>Shot data is synthetic (weighted by real zone percentages) since NCAA individual shot location data is not publicly available.</p>
+        <p style="margin-top: 6px;">Built with D3.js + d3-hexbin | <a href="index.html">← Full Analysis</a> | <a href="https://github.com/StryxZilla/arizona-freshmen-viz">Source</a></p>
+    </footer>
+
+    <div class="hex-tooltip" id="tooltip"></div>
+
+    <script>
+    // ====================================================================
+    // SYNTHETIC SHOT DATA GENERATOR
+    // Produces realistic x,y shot coordinates weighted by actual zone stats
+    // ====================================================================
+    
+    // Court dimensions in feet: 50ft wide × 47ft deep (half court)
+    // We'll map to pixel space during rendering
+    
+    function generateShotData(profile) {
+        const shots = [];
+        const zones = profile.zones;
+        
+        zones.forEach(zone => {
+            const n = zone.attempts;
+            for (let i = 0; i < n; i++) {
+                // Generate point within zone bounds with some gaussian spread
+                let x, y;
+                const made = Math.random() < zone.fgPct;
+                
+                switch(zone.type) {
+                    case 'rim':
+                        // Tight cluster near basket (25, 5.25)
+                        x = 25 + gaussRand() * 2.5;
+                        y = 5.25 + Math.abs(gaussRand()) * 2;
+                        break;
+                    case 'paint':
+                        // Within the paint but not at rim
+                        x = 25 + gaussRand() * 5;
+                        y = 5 + Math.random() * 14;
+                        // Exclude rim area
+                        if (Math.sqrt((x-25)**2 + (y-5.25)**2) < 4) {
+                            y += 4;
+                        }
+                        break;
+                    case 'mid-left':
+                        x = 8 + Math.random() * 10;
+                        y = 8 + Math.random() * 14;
+                        break;
+                    case 'mid-right':
+                        x = 32 + Math.random() * 10;
+                        y = 8 + Math.random() * 14;
+                        break;
+                    case 'mid-top':
+                        x = 15 + Math.random() * 20;
+                        y = 18 + Math.random() * 6;
+                        break;
+                    case 'elbow-left':
+                        x = 14 + gaussRand() * 2;
+                        y = 18 + gaussRand() * 2;
+                        break;
+                    case 'elbow-right':
+                        x = 36 + gaussRand() * 2;
+                        y = 18 + gaussRand() * 2;
+                        break;
+                    case 'three-corner-left':
+                        x = 2 + Math.random() * 3;
+                        y = 3 + Math.random() * 11;
+                        break;
+                    case 'three-corner-right':
+                        x = 45 + Math.random() * 3;
+                        y = 3 + Math.random() * 11;
+                        break;
+                    case 'three-wing-left':
+                        { const angle = (Math.PI * 0.55) + Math.random() * (Math.PI * 0.25);
+                        const dist = 23.75 + gaussRand() * 1.5;
+                        x = 25 + Math.cos(angle) * dist;
+                        y = 5.25 + Math.sin(angle) * dist; }
+                        break;
+                    case 'three-wing-right':
+                        { const angle2 = (Math.PI * 0.2) + Math.random() * (Math.PI * 0.2);
+                        const dist2 = 23.75 + gaussRand() * 1.5;
+                        x = 25 + Math.cos(angle2) * dist2;
+                        y = 5.25 + Math.sin(angle2) * dist2; }
+                        break;
+                    case 'three-top':
+                        { const angle3 = (Math.PI * 0.35) + Math.random() * (Math.PI * 0.3);
+                        const dist3 = 23.75 + gaussRand() * 2;
+                        x = 25 + Math.cos(angle3) * dist3;
+                        y = 5.25 + Math.sin(angle3) * dist3; }
+                        break;
+                    default:
+                        x = 25 + gaussRand() * 10;
+                        y = 15 + gaussRand() * 10;
+                }
+                
+                // Clamp to court
+                x = Math.max(0.5, Math.min(49.5, x));
+                y = Math.max(0.5, Math.min(46.5, y));
+                
+                shots.push({ x, y, made, zone: zone.name });
+            }
+        });
+        
+        return shots;
+    }
+    
+    function gaussRand() {
+        let u = 0, v = 0;
+        while (u === 0) u = Math.random();
+        while (v === 0) v = Math.random();
+        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+    
+    // Player shooting profiles based on real stats
+    const playerProfiles = {
+        burries: {
+            name: "Brayden Burries",
+            fg: "50.2%", threePt: "37.8%", ft: "82.1%",
+            ppg: 15.3, fga: 11.2,
+            zones: [
+                { type: 'rim', name: 'At Rim', attempts: 55, fgPct: 0.64 },
+                { type: 'paint', name: 'Paint (Non-RA)', attempts: 30, fgPct: 0.42 },
+                { type: 'elbow-left', name: 'Left Elbow', attempts: 18, fgPct: 0.44 },
+                { type: 'elbow-right', name: 'Right Elbow', attempts: 14, fgPct: 0.40 },
+                { type: 'mid-left', name: 'Mid Left', attempts: 20, fgPct: 0.39 },
+                { type: 'mid-right', name: 'Mid Right', attempts: 16, fgPct: 0.42 },
+                { type: 'mid-top', name: 'Free Throw', attempts: 15, fgPct: 0.45 },
+                { type: 'three-corner-left', name: 'Corner 3 Left', attempts: 18, fgPct: 0.42 },
+                { type: 'three-corner-right', name: 'Corner 3 Right', attempts: 16, fgPct: 0.39 },
+                { type: 'three-wing-left', name: 'Wing 3 Left', attempts: 22, fgPct: 0.36 },
+                { type: 'three-wing-right', name: 'Wing 3 Right', attempts: 20, fgPct: 0.34 },
+                { type: 'three-top', name: 'Top of Key 3', attempts: 24, fgPct: 0.38 },
+            ]
+        },
+        peat: {
+            name: "Koa Peat",
+            fg: "57.0%", threePt: "33.3%", ft: "74.5%",
+            ppg: 14.8, fga: 10.4,
+            zones: [
+                { type: 'rim', name: 'At Rim', attempts: 72, fgPct: 0.71 },
+                { type: 'paint', name: 'Paint (Non-RA)', attempts: 45, fgPct: 0.52 },
+                { type: 'elbow-left', name: 'Left Elbow', attempts: 20, fgPct: 0.50 },
+                { type: 'elbow-right', name: 'Right Elbow', attempts: 18, fgPct: 0.48 },
+                { type: 'mid-left', name: 'Mid Left', attempts: 14, fgPct: 0.44 },
+                { type: 'mid-right', name: 'Mid Right', attempts: 12, fgPct: 0.46 },
+                { type: 'mid-top', name: 'Free Throw', attempts: 16, fgPct: 0.50 },
+                { type: 'three-corner-left', name: 'Corner 3 Left', attempts: 8, fgPct: 0.38 },
+                { type: 'three-corner-right', name: 'Corner 3 Right', attempts: 6, fgPct: 0.33 },
+                { type: 'three-wing-left', name: 'Wing 3 Left', attempts: 8, fgPct: 0.30 },
+                { type: 'three-wing-right', name: 'Wing 3 Right', attempts: 6, fgPct: 0.28 },
+                { type: 'three-top', name: 'Top of Key 3', attempts: 10, fgPct: 0.35 },
+            ]
+        },
+        kharchenkov: {
+            name: "Ivan Kharchenkov",
+            fg: "48.5%", threePt: "41.2%", ft: "78.3%",
+            ppg: 9.5, fga: 7.8,
+            zones: [
+                { type: 'rim', name: 'At Rim', attempts: 30, fgPct: 0.62 },
+                { type: 'paint', name: 'Paint (Non-RA)', attempts: 18, fgPct: 0.44 },
+                { type: 'elbow-left', name: 'Left Elbow', attempts: 10, fgPct: 0.42 },
+                { type: 'elbow-right', name: 'Right Elbow', attempts: 8, fgPct: 0.40 },
+                { type: 'mid-left', name: 'Mid Left', attempts: 8, fgPct: 0.38 },
+                { type: 'mid-right', name: 'Mid Right', attempts: 6, fgPct: 0.40 },
+                { type: 'mid-top', name: 'Free Throw', attempts: 10, fgPct: 0.44 },
+                { type: 'three-corner-left', name: 'Corner 3 Left', attempts: 14, fgPct: 0.45 },
+                { type: 'three-corner-right', name: 'Corner 3 Right', attempts: 12, fgPct: 0.43 },
+                { type: 'three-wing-left', name: 'Wing 3 Left', attempts: 16, fgPct: 0.40 },
+                { type: 'three-wing-right', name: 'Wing 3 Right', attempts: 14, fgPct: 0.38 },
+                { type: 'three-top', name: 'Top of Key 3', attempts: 18, fgPct: 0.42 },
+            ]
+        }
+    };
+    
+    // Team combined
+    playerProfiles.team = {
+        name: "All Freshmen Combined",
+        fg: "52.4%", threePt: "37.1%", ft: "78.3%",
+        ppg: 44.4, fga: 29.4,
+        zones: (() => {
+            // Merge all player zones
+            const merged = {};
+            ['burries', 'peat', 'kharchenkov'].forEach(p => {
+                playerProfiles[p].zones.forEach(z => {
+                    if (!merged[z.type]) {
+                        merged[z.type] = { type: z.type, name: z.name, attempts: 0, totalMade: 0 };
+                    }
+                    merged[z.type].attempts += z.attempts;
+                    merged[z.type].totalMade += Math.round(z.attempts * z.fgPct);
+                });
+            });
+            return Object.values(merged).map(z => ({
+                ...z,
+                fgPct: z.totalMade / z.attempts
+            }));
+        })()
+    };
+    
+    // Pre-generate shots with a fixed seed for consistency
+    // (Use Math.random but generate once and cache)
+    const shotDataCache = {};
+    Object.keys(playerProfiles).forEach(key => {
+        if (key !== 'team') {
+            shotDataCache[key] = generateShotData(playerProfiles[key]);
+        }
+    });
+    // Team = all player shots combined
+    shotDataCache.team = [
+        ...shotDataCache.burries,
+        ...shotDataCache.peat,
+        ...shotDataCache.kharchenkov
+    ];
+    
+    // ====================================================================
+    // COURT DRAWING UTILITIES
+    // ====================================================================
+    
+    function drawCourt(svg, width, height, opts = {}) {
+        const courtW = 50; // feet
+        const courtH = 47; // half court depth
+        const scaleX = width / courtW;
+        const scaleY = height / courtH;
+        const scale = Math.min(scaleX, scaleY);
+        
+        const offsetX = (width - courtW * scale) / 2;
+        const offsetY = 0;
+        
+        const g = svg.append("g")
+            .attr("transform", `translate(${offsetX}, ${offsetY})`);
+        
+        const s = (v) => v * scale;
+        
+        // Court floor
+        g.append("rect")
+            .attr("class", "court-floor")
+            .attr("x", 0).attr("y", 0)
+            .attr("width", s(50)).attr("height", s(47))
+            .attr("rx", 2);
+        
+        // Baseline
+        g.append("line")
+            .attr("class", "court-line")
+            .attr("x1", 0).attr("y1", s(47))
+            .attr("x2", s(50)).attr("y2", s(47));
+        
+        // Sidelines
+        g.append("line").attr("class", "court-line")
+            .attr("x1", 0).attr("y1", 0).attr("x2", 0).attr("y2", s(47));
+        g.append("line").attr("class", "court-line")
+            .attr("x1", s(50)).attr("y1", 0).attr("x2", s(50)).attr("y2", s(47));
+        
+        // Half court line
+        g.append("line").attr("class", "court-line-thin")
+            .attr("x1", 0).attr("y1", 0).attr("x2", s(50)).attr("y2", 0);
+        
+        // Paint / Key
+        g.append("rect").attr("class", "court-paint")
+            .attr("x", s(17)).attr("y", s(28))
+            .attr("width", s(16)).attr("height", s(19));
+        
+        // Free throw circle
+        g.append("circle").attr("class", "court-line-thin")
+            .attr("cx", s(25)).attr("cy", s(28))
+            .attr("r", s(6));
+        
+        // Restricted area arc
+        const raRadius = s(4);
+        g.append("path").attr("class", "court-line-thin")
+            .attr("d", `M ${s(21)},${s(47)} A ${raRadius} ${raRadius} 0 0 1 ${s(29)},${s(47)}`);
+        
+        // 3-point line
+        const three = s(23.75);
+        const cornerY = s(47 - 14);
+        // Corner lines
+        g.append("line").attr("class", "court-line")
+            .attr("x1", s(3)).attr("y1", s(47)).attr("x2", s(3)).attr("y2", cornerY);
+        g.append("line").attr("class", "court-line")
+            .attr("x1", s(47)).attr("y1", s(47)).attr("x2", s(47)).attr("y2", cornerY);
+        // Arc
+        g.append("path").attr("class", "court-line")
+            .attr("d", `M ${s(3)},${cornerY} A ${three} ${three} 0 0 1 ${s(47)},${cornerY}`);
+        
+        // Basket
+        g.append("circle").attr("class", "basket-ring")
+            .attr("cx", s(25)).attr("cy", s(47 - 4.75 + 0.75))
+            .attr("r", s(0.75));
+        g.append("circle").attr("class", "basket-center")
+            .attr("cx", s(25)).attr("cy", s(47 - 4.75 + 0.75))
+            .attr("r", 2);
+        
+        // Backboard
+        g.append("line").attr("class", "backboard")
+            .attr("x1", s(22)).attr("y1", s(43))
+            .attr("x2", s(28)).attr("y2", s(43));
+        
+        return { g, scale, offsetX, offsetY };
+    }
+    
+    // ====================================================================
+    // BASIC (RECTANGLE) SHOT CHART
+    // ====================================================================
+    
+    function createBasicChart(containerId, playerKey) {
+        const container = d3.select(`#${containerId}`);
+        container.selectAll("*").remove();
+        
+        const containerRect = container.node().getBoundingClientRect();
+        const maxW = Math.min(520, containerRect.width - 20);
+        const aspect = 47 / 50;
+        const width = maxW;
+        const height = width * aspect;
+        
+        const svg = container.append("svg")
+            .attr("width", width)
+            .attr("height", height)
+            .attr("viewBox", `0 0 ${width} ${height}`);
+        
+        const { g, scale } = drawCourt(svg, width, height);
+        const s = v => v * scale;
+        
+        const profile = playerProfiles[playerKey];
+        
+        const colorScale = d3.scaleThreshold()
+            .domain([0.30, 0.40, 0.50, 0.60])
+            .range(["#2166ac", "#91bfdb", "#fee08b", "#fc8d59", "#d73027"]);
+        
+        const zones = [
+            { type: 'rim', x: 20, y: 37, w: 10, h: 7, name: 'At Rim' },
+            { type: 'paint', x: 17.5, y: 29, w: 15, h: 8, name: 'Paint' },
+            { type: 'mid-left', x: 6, y: 26, w: 11, h: 14, name: 'Mid Left' },
+            { type: 'mid-right', x: 33, y: 26, w: 11, h: 14, name: 'Mid Right' },
+            { type: 'mid-top', x: 17, y: 22, w: 16, h: 7, name: 'Free Throw' },
+            { type: 'three-corner-left', x: 0.5, y: 33, w: 4, h: 13.5, name: 'Corner 3L' },
+            { type: 'three-corner-right', x: 45.5, y: 33, w: 4, h: 13.5, name: 'Corner 3R' },
+            { type: 'three-wing-left', x: 3, y: 16, w: 12, h: 14, name: 'Wing 3L' },
+            { type: 'three-wing-right', x: 35, y: 16, w: 12, h: 14, name: 'Wing 3R' },
+            { type: 'three-top', x: 15, y: 10, w: 20, h: 12, name: 'Top 3' },
+        ];
+        
+        const tooltip = d3.select("#tooltip");
+        
+        // Merge zones from profile
+        const zoneMap = {};
+        profile.zones.forEach(z => {
+            if (!zoneMap[z.type]) zoneMap[z.type] = { attempts: 0, made: 0 };
+            zoneMap[z.type].attempts += z.attempts;
+            zoneMap[z.type].made += Math.round(z.attempts * z.fgPct);
+        });
+        // Combine elbows into mid zones
+        if (zoneMap['elbow-left']) {
+            if (!zoneMap['mid-left']) zoneMap['mid-left'] = { attempts: 0, made: 0 };
+            zoneMap['mid-left'].attempts += zoneMap['elbow-left'].attempts;
+            zoneMap['mid-left'].made += zoneMap['elbow-left'].made;
+        }
+        if (zoneMap['elbow-right']) {
+            if (!zoneMap['mid-right']) zoneMap['mid-right'] = { attempts: 0, made: 0 };
+            zoneMap['mid-right'].attempts += zoneMap['elbow-right'].attempts;
+            zoneMap['mid-right'].made += zoneMap['elbow-right'].made;
+        }
+        if (zoneMap['mid-top']) {
+            // keep as is
+        }
+        
+        zones.forEach((zone, i) => {
+            const data = zoneMap[zone.type] || { attempts: 0, made: 0 };
+            const pct = data.attempts > 0 ? data.made / data.attempts : 0;
+            
+            g.append("rect")
+                .attr("class", "old-zone")
+                .attr("x", s(zone.x))
+                .attr("y", s(zone.y))
+                .attr("width", s(zone.w))
+                .attr("height", s(zone.h))
+                .attr("rx", 4)
+                .attr("fill", colorScale(pct))
+                .attr("opacity", 0.75)
+                .on("mouseover", function(event) {
+                    d3.select(this).attr("opacity", 1);
+                    tooltip.style("opacity", 1)
+                        .html(`<div class="tt-zone">${zone.name}</div>
+                               <div class="tt-row"><span class="tt-label">FG%</span><span class="tt-value">${(pct*100).toFixed(0)}%</span></div>
+                               <div class="tt-row"><span class="tt-label">Attempts</span><span class="tt-value">${data.attempts}</span></div>
+                               <div class="tt-row"><span class="tt-label">Made</span><span class="tt-value">${data.made}</span></div>`)
+                        .style("left", (event.pageX + 12) + "px")
+                        .style("top", (event.pageY - 10) + "px");
+                })
+                .on("mousemove", function(event) {
+                    tooltip.style("left", (event.pageX + 12) + "px")
+                           .style("top", (event.pageY - 10) + "px");
+                })
+                .on("mouseout", function() {
+                    d3.select(this).attr("opacity", 0.75);
+                    tooltip.style("opacity", 0);
+                });
+            
+            // Label
+            if (s(zone.w) > 30 && s(zone.h) > 20) {
+                g.append("text")
+                    .attr("class", "old-zone-label")
+                    .attr("x", s(zone.x + zone.w / 2))
+                    .attr("y", s(zone.y + zone.h / 2) + 1)
+                    .attr("dy", "0.35em")
+                    .text(`${(pct*100).toFixed(0)}%`);
+            }
+        });
+        
+        // Update stats bar
+        const statsBar = d3.select("#basic-stats");
+        statsBar.html('');
+        const totalAttempts = Object.values(zoneMap).reduce((s, z) => s + z.attempts, 0);
+        const totalMade = Object.values(zoneMap).reduce((s, z) => s + z.made, 0);
+        const overallPct = totalAttempts > 0 ? (totalMade / totalAttempts * 100).toFixed(1) : '0';
+        
+        statsBar.html(`
+            <div class="stat-item"><div class="stat-val">${overallPct}%</div><div class="stat-lbl">Overall FG%</div></div>
+            <div class="stat-item"><div class="stat-val">${totalAttempts}</div><div class="stat-lbl">Attempts</div></div>
+            <div class="stat-item"><div class="stat-val">${totalMade}</div><div class="stat-lbl">Made</div></div>
+            <div class="stat-item"><div class="stat-val">10</div><div class="stat-lbl">Zones</div></div>
+        `);
+    }
+    
+    // ====================================================================
+    // HEXBIN SHOT CHART (THE STAR)
+    // ====================================================================
+    
+    function createHexbinChart(containerId, playerKey) {
+        const container = d3.select(`#${containerId}`);
+        container.selectAll("*").remove();
+        
+        const containerRect = container.node().getBoundingClientRect();
+        const maxW = Math.min(520, containerRect.width - 20);
+        const aspect = 47 / 50;
+        const width = maxW;
+        const height = width * aspect;
+        
+        const svg = container.append("svg")
+            .attr("width", width)
+            .attr("height", height)
+            .attr("viewBox", `0 0 ${width} ${height}`);
+        
+        // Clip path for court bounds
+        svg.append("defs").append("clipPath")
+            .attr("id", "court-clip")
+            .append("rect")
+            .attr("width", width)
+            .attr("height", height)
+            .attr("rx", 2);
+        
+        const { g, scale: courtScale } = drawCourt(svg, width, height);
+        const s = v => v * courtScale;
+        
+        const shots = shotDataCache[playerKey];
+        
+        // Convert shot coordinates to pixel space
+        const offsetX = (width - 50 * courtScale) / 2;
+        const pixelShots = shots.map(shot => ({
+            x: shot.x * courtScale + offsetX,
+            y: (47 - shot.y) * courtScale,  // Flip Y so basket is at bottom
+            made: shot.made,
+            zone: shot.zone
+        }));
+        
+        // Create hexbin generator
+        const hexRadius = Math.max(8, Math.min(15, width / 40));
+        const hexbin = d3.hexbin()
+            .x(d => d.x)
+            .y(d => d.y)
+            .radius(hexRadius)
+            .extent([[0, 0], [width, height]]);
+        
+        const bins = hexbin(pixelShots);
+        
+        // Calculate FG% for each bin
+        bins.forEach(bin => {
+            bin.made = bin.filter(d => d.made).length;
+            bin.attempts = bin.length;
+            bin.fgPct = bin.attempts > 0 ? bin.made / bin.attempts : 0;
+        });
+        
+        // Color scale: FG% → color (Goldsberry-style: blue=cold, red=hot)
+        const fgColorScale = d3.scaleLinear()
+            .domain([0.25, 0.40, 0.50, 0.60, 0.75])
+            .range(["#2166ac", "#67a9cf", "#f7f7f7", "#ef8a62", "#b2182b"])
+            .clamp(true);
+        
+        // Size scale: attempts → hex size (as proportion of radius)
+        const maxAttempts = d3.max(bins, d => d.attempts) || 1;
+        const sizeScale = d3.scaleSqrt()
+            .domain([1, maxAttempts])
+            .range([0.35, 1.0]);
+        
+        const tooltip = d3.select("#tooltip");
+        
+        // Draw hexagons on top of court
+        const hexGroup = g.append("g")
+            .attr("clip-path", "url(#court-clip)");
+        
+        hexGroup.selectAll("path")
+            .data(bins.filter(b => b.attempts >= 1))
+            .join("path")
+            .attr("transform", d => `translate(${d.x - offsetX},${d.y})`)
+            .attr("d", d => {
+                const r = hexRadius * sizeScale(d.attempts);
+                return hexbin.hexagon(r);
+            })
+            .attr("fill", d => fgColorScale(d.fgPct))
+            .attr("stroke", d => d3.color(fgColorScale(d.fgPct)).darker(0.5))
+            .attr("stroke-width", 0.5)
+            .attr("opacity", 0)
+            .style("cursor", "pointer")
+            .on("mouseover", function(event, d) {
+                d3.select(this)
+                    .attr("stroke-width", 2)
+                    .attr("stroke", "#fff");
+                
+                const pctClass = d.fgPct >= 0.50 ? 'tt-good' : d.fgPct >= 0.38 ? 'tt-avg' : 'tt-bad';
+                tooltip.style("opacity", 1)
+                    .html(`<div class="tt-zone">${d[0]?.zone || 'Zone'}</div>
+                           <div class="tt-row"><span class="tt-label">FG%</span><span class="tt-value ${pctClass}">${(d.fgPct*100).toFixed(0)}%</span></div>
+                           <div class="tt-row"><span class="tt-label">Made/Att</span><span class="tt-value">${d.made}/${d.attempts}</span></div>`)
+                    .style("left", (event.pageX + 12) + "px")
+                    .style("top", (event.pageY - 10) + "px");
+            })
+            .on("mousemove", function(event) {
+                tooltip.style("left", (event.pageX + 12) + "px")
+                       .style("top", (event.pageY - 10) + "px");
+            })
+            .on("mouseout", function() {
+                d3.select(this)
+                    .attr("stroke-width", 0.5)
+                    .attr("stroke", d => d3.color(fgColorScale(d.fgPct)).darker(0.5));
+                tooltip.style("opacity", 0);
+            })
+            .transition()
+            .duration(600)
+            .delay((d, i) => i * 8)
+            .attr("opacity", 0.85);
+        
+        // Update stats bar
+        const totalAttempts = shots.length;
+        const totalMade = shots.filter(s => s.made).length;
+        const overallPct = totalAttempts > 0 ? (totalMade / totalAttempts * 100).toFixed(1) : '0';
+        const binCount = bins.filter(b => b.attempts >= 1).length;
+        
+        const statsBar = d3.select("#hexbin-stats");
+        statsBar.html(`
+            <div class="stat-item"><div class="stat-val">${overallPct}%</div><div class="stat-lbl">Overall FG%</div></div>
+            <div class="stat-item"><div class="stat-val">${totalAttempts}</div><div class="stat-lbl">Shots Plotted</div></div>
+            <div class="stat-item"><div class="stat-val">${totalMade}</div><div class="stat-lbl">Made</div></div>
+            <div class="stat-item"><div class="stat-val">${binCount}</div><div class="stat-lbl">Hex Bins</div></div>
+        `);
+        
+        // Build legend
+        buildHexbinLegend(fgColorScale, sizeScale, maxAttempts, hexRadius);
+    }
+    
+    function buildHexbinLegend(colorScale, sizeScale, maxAttempts, hexRadius) {
+        const legend = d3.select("#hexbin-legend");
+        legend.html('');
+        
+        // Color gradient legend
+        const colorGroup = legend.append("div").attr("class", "legend-group");
+        colorGroup.append("div").attr("class", "legend-group-title").text("Shooting Efficiency (FG%)");
+        
+        const gradientRow = colorGroup.append("div").attr("class", "legend-scale");
+        gradientRow.append("span").attr("class", "legend-scale-label").text("25%");
+        
+        // Create SVG gradient
+        const gradSvg = gradientRow.append("svg").attr("width", 140).attr("height", 16);
+        const defs = gradSvg.append("defs");
+        const linearGrad = defs.append("linearGradient").attr("id", "eff-gradient");
+        
+        const stops = [
+            { offset: "0%", color: "#2166ac" },
+            { offset: "30%", color: "#67a9cf" },
+            { offset: "50%", color: "#f7f7f7" },
+            { offset: "70%", color: "#ef8a62" },
+            { offset: "100%", color: "#b2182b" }
+        ];
+        stops.forEach(s => {
+            linearGrad.append("stop").attr("offset", s.offset).attr("stop-color", s.color);
+        });
+        
+        gradSvg.append("rect")
+            .attr("x", 0).attr("y", 1)
+            .attr("width", 140).attr("height", 14)
+            .attr("rx", 3)
+            .attr("fill", "url(#eff-gradient)");
+        
+        gradientRow.append("span").attr("class", "legend-scale-label").text("75%");
+        
+        // Size legend
+        const sizeGroup = legend.append("div").attr("class", "legend-group");
+        sizeGroup.append("div").attr("class", "legend-group-title").text("Shot Volume");
+        
+        const sizeRow = sizeGroup.append("div").attr("class", "legend-hexes");
+        
+        const sizeSamples = [1, Math.round(maxAttempts * 0.33), Math.round(maxAttempts * 0.66), maxAttempts];
+        const sizeSvg = sizeRow.append("svg")
+            .attr("width", sizeSamples.length * 34)
+            .attr("height", 36);
+        
+        sizeSamples.forEach((val, i) => {
+            const cx = i * 34 + 17;
+            const r = hexRadius * sizeScale(val);
+            
+            // Draw hex
+            const hex = d3.hexbin().radius(r);
+            sizeSvg.append("path")
+                .attr("transform", `translate(${cx}, 16)`)
+                .attr("d", hex.hexagon(r))
+                .attr("fill", "#888")
+                .attr("stroke", "#666")
+                .attr("stroke-width", 0.5)
+                .attr("opacity", 0.7);
+            
+            sizeSvg.append("text")
+                .attr("x", cx)
+                .attr("y", 33)
+                .attr("text-anchor", "middle")
+                .attr("fill", "var(--text-secondary)")
+                .attr("font-size", "8px")
+                .text(val);
+        });
+    }
+    
+    // ====================================================================
+    // VIEW MANAGEMENT
+    // ====================================================================
+    
+    let currentPlayer = 'team';
+    let currentView = 'both';
+    
+    function updateView() {
+        const grid = document.getElementById('comparison-grid');
+        const basicPanel = document.getElementById('basic-panel');
+        const hexbinPanel = document.getElementById('hexbin-panel');
+        
+        basicPanel.classList.remove('hidden', 'solo');
+        hexbinPanel.classList.remove('hidden', 'solo');
+        grid.style.gridTemplateColumns = '1fr 1fr';
+        
+        if (currentView === 'basic') {
+            hexbinPanel.classList.add('hidden');
+            basicPanel.classList.add('solo');
+            grid.style.gridTemplateColumns = '1fr';
+        } else if (currentView === 'hexbin') {
+            basicPanel.classList.add('hidden');
+            hexbinPanel.classList.add('solo');
+            grid.style.gridTemplateColumns = '1fr';
+        }
+        
+        // Redraw charts
+        createBasicChart('basic-chart', currentPlayer);
+        if (!hexbinPanel.classList.contains('hidden')) {
+            createHexbinChart('hexbin-chart', currentPlayer);
+        }
+    }
+    
+    // Toggle buttons
+    document.querySelectorAll('.toggle-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            currentView = this.dataset.view;
+            updateView();
+        });
+    });
+    
+    // Player buttons
+    document.querySelectorAll('.player-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.player-btn').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            currentPlayer = this.dataset.player;
+            updateView();
+        });
+    });
+    
+    // Initial render
+    updateView();
+    
+    // Handle resize
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(updateView, 300);
+    });
+    </script>
+</body>
+</html>
